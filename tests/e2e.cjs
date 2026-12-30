@@ -181,6 +181,7 @@ async function mock(ctx) {
   let file;
   await step('export has no token; import into a fresh phone; conflicts ask first', async () => {
     await tab('settings'); await shot('8-settings');
+    assert.equal(await page.locator('.settings a[href="https://www.themoviedb.org/about"]').count(), 1);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
     file = fs.readFileSync(await dl.path(), 'utf8'); assert.ok(!file.includes(GOOD) && !/token|bearer/i.test(file));
     const other = await browser.newContext(phone); await mock(other); const p2 = await other.newPage(); await p2.goto(base);
@@ -209,12 +210,18 @@ async function mock(ctx) {
     await top().waitFor(); await page.waitForFunction(async () => (await caches.keys()).join() === 'movieswipe-shell-v2');
     // Ignoring the message: the next launch switches by itself.
     version = 'v3'; await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    await page.getByText('A new version is ready').waitFor(); await page.reload();
+    await page.getByText('A new version is ready').waitFor();
+    // This reload, then one by the app itself. Wait until navigation has been quiet, and check it isn't looping.
+    let navs = 0, lastNav = Date.now(); page.on('framenavigated', () => { navs++; lastNav = Date.now(); });
+    await page.reload().catch(() => {});
     await page.waitForFunction(async () => (await caches.keys()).join() === 'movieswipe-shell-v3');
+    while (Date.now() - lastNav < 1500) await page.waitForTimeout(100);
+    assert.ok(navs <= 2, `reloaded ${navs} times`);
     await top().waitFor(); assert.equal(await counts(), before);
   });
   await step('revoked token returns to setup, lists survive, token removed', async () => {
-    mode.revoked = true; await page.reload(); await page.getByText('Your key stopped working').waitFor();
+    // Chrome may hold back the takeover event until this reload; the app's own reload then replaces it.
+    mode.revoked = true; await page.reload().catch(() => {}); await page.getByText('Your key stopped working').waitFor();
     assert.equal(await page.evaluate(() => localStorage.getItem('movieswipe.token')), null); assert.equal(await counts(), before); mode.revoked = false;
     await page.fill('#deck-message #token', SHORT); await page.click('#deck-message .token-form .btn'); await top().waitFor();     // the short key works too
     await tab('settings'); await page.click('#token-remove'); assert.equal(await page.evaluate(() => localStorage.getItem('movieswipe.token')), null);

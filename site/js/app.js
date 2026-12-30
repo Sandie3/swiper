@@ -430,12 +430,12 @@ function start() {
 async function serviceWorker() {
   if (!('serviceWorker' in navigator)) return;
   const hadOne = !!navigator.serviceWorker.controller;
-  let reloading = false;
+  let asked = false;                 // reload only for an update this page requested, and only once
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadOne && !reloading) { reloading = true; location.reload(); }
+    if (asked) { asked = false; location.reload(); }
   });
   const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
-  const activate = () => reg.waiting?.postMessage('activate');
+  const activate = () => { if (reg.waiting) { asked = true; reg.waiting.postMessage('activate'); } };
   // A version that finished downloading last time goes live now, before anything is in progress.
   if (reg.waiting && hadOne) return activate();
   reg.addEventListener('updatefound', () => {

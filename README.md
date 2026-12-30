@@ -21,4 +21,4 @@ Create a free account at [themoviedb.org](https://www.themoviedb.org/signup), op
 
 Every push to `main` runs `.github/workflows/pages.yml`, which publishes `site/` to https://sandie3.github.io/swiper/. It writes the commit into `sw.js`, so installed phones download the new version and offer an update. New files in `site/` must also be added to `SHELL` in `sw.js`.
 
-This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data comes from JustWatch.
+Film data and images come from [TMDB](https://www.themoviedb.org/about). This product uses the TMDB API but is not endorsed or certified by TMDB. Where-to-watch data comes from JustWatch.
